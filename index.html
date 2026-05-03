@@ -7,17 +7,31 @@
 </head>
 <body>
     <script>
-    const onLoad = (evt)=>{}
+    const onLoad = ( evt ) => {
+        const componentName =  evt?.target?.dataset?.name;
+
+        evt.target.removeEventListener('load', onLoad);
+        evt.target.removeEventListener('error', onError);
+
+        const webComponent = document.createElement(componentName);
+        document.body.appendChild(webComponent);
+    }
  
-    const onError = (err)=>{}
+    const onError = ( err ) => {
+        console.error('Ошибка загрузки скрипта:', err?.target?.src)
+        err.target.removeEventListener('load', onLoad);
+        err.target.removeEventListener('error', onError);
+    }
     
     const components = ['my-select'];
     
     components.forEach(component => {
         const script = document.createElement('script');
         script.src = `./${component}.js`;
+        script.defer = true;
         script.dataset.name = component;
         script.addEventListener('load', onLoad);
+        script.addEventListener('error', onError);
         document.body.append(script);
     });
     </script>
