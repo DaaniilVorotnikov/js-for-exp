@@ -7,17 +7,45 @@
 </head>
 <body>
     <script>
-    const onLoad = (evt)=>{}
+    const onLoad = ( evt ) => {
+        const componentName =  evt?.target?.dataset?.name;
+
+        evt.target.removeEventListener('load', onLoad);
+        evt.target.removeEventListener('error', onError);
+
+
+        const webComponent = document.createElement(componentName);
+
+        const options = [
+            { value: "opt1", text: "Option 1" },
+            { value: "opt2", text: "Option 2" },
+            { value: "opt3", text: "Option 3" }
+        ];
+        options.forEach(opt => {
+            const option = document.createElement("option");
+            option.value = opt.value;
+            option.textContent = opt.text;
+            webComponent.appendChild(option);
+        });
+        
+        document.body.appendChild(webComponent);
+    }
  
-    const onError = (err)=>{}
+    const onError = ( err ) => {
+        console.error('Ошибка загрузки скрипта:', err?.target?.src)
+        err.target.removeEventListener('load', onLoad);
+        err.target.removeEventListener('error', onError);
+    }
     
     const components = ['my-select'];
     
     components.forEach(component => {
         const script = document.createElement('script');
         script.src = `./${component}.js`;
+        script.defer = true;
         script.dataset.name = component;
         script.addEventListener('load', onLoad);
+        script.addEventListener('error', onError);
         document.body.append(script);
     });
     </script>
