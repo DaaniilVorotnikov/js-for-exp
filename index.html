@@ -68,11 +68,13 @@
             panelSlot.appendChild(panel)
 
             const card = document.createElement('my-card');
-            card.setAttribute('header', 'Новый заголовок' ) 
+            card.setAttribute('header', 'Новый заголовок' );
+            card.setAttribute('subheader', 'Новый подзаголовок');
             card.appendChild(panelSlot)
-            if(card) {
-               card.subHeaderElement = 'Новый подзаголовок'
-            }
+            // if(card) {
+            //    card.subHeaderElement = 'Новый подзаголовок'
+            // }
+
 
             document.body.appendChild(card);
         }
