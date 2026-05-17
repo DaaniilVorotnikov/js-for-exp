@@ -19,6 +19,7 @@
         --multiselect-option-selected-color: #1d4ed8;
         --multiselect-filter-border: #d1d5db;
         --multiselect-filter-focus-ring: #3b82f6;   
+        --max-height: 500px
         }
     </style>
 </head>
@@ -31,21 +32,38 @@
         evt.target.removeEventListener('error', onError);
 
 
-        const webComponent = document.createElement(componentName);
+        if (!window.loadedComponents) {
+            window.loadedComponents = new Set()
+        };
+        window.loadedComponents.add(componentName);
+        if (window.loadedComponents.has('my-panel') && window.loadedComponents.has('my-select')) {
+            const select = document.createElement('my-select');
+            const options = [
+                { value: "opt1", text: "Option 1" },
+                { value: "opt2", text: "Option 2" },
+                { value: "opt3", text: "Option 3" }
+            ];
 
-        const options = [
-            { value: "opt1", text: "Option 1" },
-            { value: "opt2", text: "Option 2" },
-            { value: "opt3", text: "Option 3" }
-        ];
-        options.forEach(opt => {
-            const option = document.createElement("option");
-            option.value = opt.value;
-            option.textContent = opt.text;
-            webComponent.appendChild(option);
-        });
-        
-        document.body.appendChild(webComponent);
+            options.forEach(opt => {
+                const option = document.createElement("option");
+                option.value = opt.value;
+                option.textContent = opt.text;
+                select.appendChild(option);
+            });
+            
+            const slot = document.createElement('div');    
+            slot.slot = 'body';
+            slot.appendChild(select);
+
+            const slot2 = document.createElement('div');    
+            slot2.slot = 'header';
+            slot2.textContent = 'Выберите опцию из списка' 
+
+            const panel = document.createElement('my-panel');
+            panel.appendChild(slot);
+            panel.appendChild(slot2);
+            document.body.appendChild(panel);
+        }
     }
  
     const onError = ( err ) => {
@@ -54,7 +72,7 @@
         err.target.removeEventListener('error', onError);
     }
     
-    const components = ['my-select'];
+    const components = ['my-select', 'my-panel'];
     
     components.forEach(component => {
         const script = document.createElement('script');

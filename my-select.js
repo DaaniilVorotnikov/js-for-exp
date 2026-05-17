@@ -12,24 +12,182 @@ class MySelect extends HTMLElement {
     #selectPopupSearch;
     #optionsBox;
     #shadow;
+    #optionsData = [];
+    #selectedValues = new Set();
+    #isOpen = false;
+    #outsideClickHandler = null;
 
     constructor() {
-        super()
+        super();
     }
 
-    connectedCallback(){
+    connectedCallback() {
         this.#shadow = this.attachShadow({ mode: "open" });
         this.#createTemplate();
-        this.#renderOptions() 
+        this.#collectOptions();
+        this.#renderOptions();
+        this.#updateButtonText();
+
+        this.#selectButton.removeEventListener('click', () => this.#openPopup());
+        this.#selectButton.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.#isOpen ? this.#closePopup() : this.#openPopup();
+        });
     }
 
-
     disconnectedCallback() {
-        this.#selectButton.removeEventListener('click', () => this.#openPopup());
+        this.#removeOutsideClickListener();
+    }
+
+    #collectOptions() {
+        const originalOptions = Array.from(this.querySelectorAll('option'));
+        this.#optionsData = originalOptions.map(opt => ({
+            value: opt.value,
+            text: opt.textContent.trim(),
+            selected: opt.hasAttribute('selected') || opt.selected
+        }));
+        this.#selectedValues.clear();
+        for (let opt of this.#optionsData) {
+            if (opt.selected) this.#selectedValues.add(opt.value);
+        }
+        originalOptions.forEach(opt => opt.remove());
+        this.#syncValueAttribute();
+    }
+
+    #renderOptions() {
+        const filterText = this.#selectPopupSearch ? this.#selectPopupSearch.value : '';
+        const newContainer = this.#createOptionsContainer(this.#optionsData, filterText);
+        if (this.#optionsBox) {
+            this.#optionsBox.replaceWith(newContainer);
+            this.#optionsBox = newContainer;
+        }
+    }
+
+    #createOptionsContainer(optionsData, filterText = '') {
+        const container = document.createElement('div');
+        container.className = 'select-popup-options';
+        
+        const filtered = optionsData.filter(opt =>
+            opt.text.toLowerCase().includes(filterText.toLowerCase())
+        );
+        
+        for (const { value, text } of filtered) {
+            const label = document.createElement('label');
+            label.className = 'option';
+            if (this.#selectedValues.has(value)) { 
+                label.classList.add('selected') 
+            };
+            
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = value;
+            cb.checked = this.#selectedValues.has(value);
+            
+            const span = document.createElement('span');
+            span.className = 'option-text';
+            span.textContent = text;
+            
+            label.append(cb, span);
+            
+            label.addEventListener('click', (e) => {
+                e.stopPropagation();
+                cb.checked = !cb.checked;
+                this.#onOptionToggle(value, cb.checked);
+            });
+            cb.addEventListener('change', (e) => {
+                e.stopPropagation();
+                this.#onOptionToggle(value, cb.checked);
+            });
+            
+            container.appendChild(label);
+        }
+        return container;
+    }
+
+    #onOptionToggle(value, isChecked) {
+        if (isChecked) {
+            this.#selectedValues.add(value);
+        } else {
+            this.#selectedValues.delete(value);
+        }
+        this.#syncValueAttribute();
+        this.#updateButtonText();
+        
+        const options = this.#optionsBox?.querySelectorAll('.option');
+        options?.forEach(opt => {
+            const cb = opt.querySelector('input');
+            if (cb && cb.value === value) {
+                if (isChecked) opt.classList.add('selected');
+                else opt.classList.remove('selected');
+            }
+        });
+    }
+
+    #syncValueAttribute() {
+        const valueStr = Array.from(this.#selectedValues).join(',');
+        if (valueStr) this.setAttribute('value', valueStr);
+        else this.removeAttribute('value');
+        this.value = valueStr;
+        this.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value: valueStr } }));
+    }
+
+    #updateButtonText() {
+        if (!this.#selectButton) {
+            return
+        };
+        const count = this.#selectedValues.size;
+        if (count === 0) {
+            this.#selectButton.textContent = this.getAttribute('placeholder') || 'Select options';
+        } else if (count === 1) {
+            const selectedOpt = this.#optionsData.find(opt => this.#selectedValues.has(opt.value));
+            this.#selectButton.textContent = selectedOpt ? selectedOpt.text : '1 selected';
+        } else {
+            this.#selectButton.textContent = this.#optionsData.filter(opt => this.#selectedValues.has(opt.value)).reduce((acc, opt) => {
+               return acc + `${ opt.text}; `
+            }, '');
+        }
     }
 
     #openPopup() {
-        this.#selectPopup.classList.toggle("open");
+        if (this.#isOpen) {
+            return
+        };
+        this.#isOpen = true;
+        this.#selectPopup.classList.add("open");
+        this.#addOutsideClickListener();
+        if (this.#selectPopupSearch) {
+            setTimeout(() => this.#selectPopupSearch.focus(), 10);
+        }
+    }
+
+    #closePopup() {
+        if (!this.#isOpen) return;
+        this.#isOpen = false;
+        this.#selectPopup.classList.remove("open");
+        this.#removeOutsideClickListener();
+        if (this.#selectPopupSearch) {
+            this.#selectPopupSearch.value = '';
+            this.#renderOptions();
+        }
+    }
+
+    #addOutsideClickListener() {
+        if (this.#outsideClickHandler){ 
+            return
+        };
+        this.#outsideClickHandler = (e) => {
+            if (!this.contains(e.target) && !this.#selectPopup.contains(e.target)) {
+                this.#closePopup();
+            }
+        };
+        document.addEventListener('click', this.#outsideClickHandler);
+    }
+
+    #removeOutsideClickListener() {
+        if (this.#outsideClickHandler) {
+            document.removeEventListener('click', this.#outsideClickHandler);
+            this.#outsideClickHandler = null;
+        }
     }
 
     #createTemplate() {
@@ -42,8 +200,7 @@ class MySelect extends HTMLElement {
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
                     width: 100%;
                     min-width: 250px;
-                    }
-                  
+                }
                 .select-button {
                     display: flex;
                     justify-content: space-between;
@@ -59,18 +216,15 @@ class MySelect extends HTMLElement {
                     border-radius: 0.375rem;
                     transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
                     cursor: pointer;
-                    }
-
+                }
                 .select-button:hover {
                     border-color: var(--multiselect-hover-border);
-                    }
-
+                }
                 .select-button:focus {
                     border-color: var(--multiselect-focus-border);
                     outline: 0;
                     box-shadow: 0 0 0 0.2rem var(--multiselect-focus-ring);
-                    }
-
+                }
                 .select-button::after {
                     content: "";
                     display: inline-block;
@@ -81,8 +235,7 @@ class MySelect extends HTMLElement {
                     border-bottom: 0;
                     border-left: 0.3em solid transparent;
                     color: var(--multiselect-placeholder-color);
-                    }
-
+                }
                 .select-popup {
                     display: none;
                     position: absolute;
@@ -95,12 +248,10 @@ class MySelect extends HTMLElement {
                     border: 1px solid var(--multiselect-border);
                     border-radius: 0.375rem;
                     box-shadow: var(--multiselect-panel-shadow);
-                    }
-
+                }
                 .select-popup.open {
                     display: block;
-                    }
-
+                }
                 .select-popup input[type="text"] {
                     display: block;
                     width: calc(100% - 1.5rem);
@@ -113,21 +264,18 @@ class MySelect extends HTMLElement {
                     border: 1px solid var(--multiselect-filter-border);
                     border-radius: 0.375rem;
                     transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-                    }
-
+                }
                 .select-popup input[type="text"]:focus {
                     border-color: var(--multiselect-focus-border);
                     outline: 0;
                     box-shadow: 0 0 0 0.2rem var(--multiselect-focus-ring);
-                    }
-
+                }
                 .select-popup-options {
-                    max-height: 200px;
+                    max-height: var(--max-height, 200px);
                     overflow-y: auto;
                     padding: 0.25rem 0;
                     margin: 0;
-                    }
-
+                }
                 .option {
                     display: flex;
                     align-items: center;
@@ -138,18 +286,15 @@ class MySelect extends HTMLElement {
                     transition: background-color 0.15s ease-in-out;
                     font-size: 0.875rem;
                     color: var(--multiselect-text-color);
-                    }
-
+                }
                 .option:hover {
                     background-color: var(--multiselect-option-hover-bg);
-                    }
-
+                }
                 .option:has(input:checked) {
                     background-color: var(--multiselect-option-selected-bg);
                     color: var(--multiselect-option-selected-color);
                     font-weight: 500;
-                    }
-
+                }
                 .option input[type="checkbox"] {
                     width: 1rem;
                     height: 1rem;
@@ -157,94 +302,46 @@ class MySelect extends HTMLElement {
                     cursor: pointer;
                     accent-color: var(--multiselect-focus-border);
                     flex-shrink: 0;
-                    }
+                }
                 .option-text {
                     flex: 1;
                     line-height: 1.4;
-                    }
+                }
                 .select-popup-options::-webkit-scrollbar {
                     width: 6px;
-                    }
+                }
                 .select-popup-options::-webkit-scrollbar-track {
                     background: #f1f1f1;
                     border-radius: 3px;
-                    }
+                }
                 .select-popup-options::-webkit-scrollbar-thumb {
                     background: #cbd5e1;
                     border-radius: 3px;
-                    }
+                }
                 .select-popup-options::-webkit-scrollbar-thumb:hover {
                     background: #94a3b8;
-                    }
-        </style>
+                }
+            </style>
             <button class="select-button"></button>
             <div class="select-popup">
-                <input placeholder="Search..."  class="select-popup-search" />
+                <slot name="search">
+                    <input placeholder="Search..." class="select-popup-search" />
+                </slot>
                 <div class="select-popup-options"></div>
             </div>
         `;
 
         this.#shadow.append(template.content.cloneNode(true));
-
         this.#selectButton = this.#shadow.querySelector(".select-button");
         this.#selectPopup = this.#shadow.querySelector(".select-popup");
         this.#selectPopupSearch = this.#shadow.querySelector(".select-popup-search");
         this.#optionsBox = this.#shadow.querySelector(".select-popup-options");
 
-        this.#selectButton.addEventListener('click', () => this.#openPopup());
-    }
-
-
-    #renderOptions() {
-        const inputOptions = Array.from(this.querySelectorAll('option'))
-        if (inputOptions.length === 0){ 
-            return
-        };
-
-
-        const options = inputOptions.map(option => ({
-            value: option.value,
-            text: option.textContent.trim()
-        }))
-
-
-        const newContainer = this.#createOptionsContainer(options);
-
-        if (this.#optionsBox) {
-            this.#optionsBox.replaceWith(newContainer);
-            this.#optionsBox = newContainer;
+        if (this.#selectPopupSearch) {
+            this.#selectPopupSearch.addEventListener('input', () => {
+                this.#renderOptions();
+            });
+            this.#selectPopupSearch.addEventListener('click', (e) => e.stopPropagation());
         }
-
-        inputOptions.forEach(option => option.remove());
-
-    }
-
-
-    #createOptionsContainer(optionsData) {
-        const optionTemplate = document.createElement('template');
-        optionTemplate.innerHTML = `
-            <label class="option" data-value="">
-                <input type="checkbox" />
-                <span class="option-text"></span>
-            </label>
-        `;
-
-        const container = document.createElement('div');
-        container.className = 'select-popup-options';
-
-        for (const { value, text } of optionsData) {
-            const clone = optionTemplate.content.cloneNode(true);
-            const label = clone.querySelector('.option');
-            const checkbox = clone.querySelector('input');
-            const textSpan = clone.querySelector('.option-text');
-
-            label.dataset.value = value;
-            checkbox.value = value;
-            textSpan.textContent = text;
-
-            container.appendChild(clone);
-        }
-
-        return container;
     }
 }
