@@ -1,11 +1,12 @@
 class MyPanel extends HTMLElement {
+    static observedAttributes = ['header', 'collapsed', 'toggleable'];
     static {
         const componentName = document.currentScript?.dataset.name;
         if (!customElements.get(componentName)) {
             customElements.define(componentName, this);
             console.log(`Компонент "${componentName}" зарегистрирован`);
         }
-    }
+      }
     
   #shadow;
   #header;
@@ -15,7 +16,7 @@ class MyPanel extends HTMLElement {
   #resizeObserver;
   #animating = false;
   #collapsed = false;
-  #toggleable = true;
+  #toggleable = false;
 
   constructor() {
     super();
@@ -33,7 +34,9 @@ class MyPanel extends HTMLElement {
 
   set collapsed(val) {
     const newVal = Boolean(val);
-    if (this.#collapsed === newVal) return;
+    if (this.#collapsed === newVal) {
+      return
+    };
     this.#collapsed = newVal;
     this.#updateVisibility(true);
     this.#updateIcon();
@@ -43,13 +46,34 @@ class MyPanel extends HTMLElement {
     }));
   }
 
+  attributeChangedCallback(name, oldValue, newValue) {
+    if (name === 'header') {
+      this.#updateHeader();
+    }  
+    if (name === 'collapsed') {
+        this.#collapsed = newValue
+    }
+    if(name === 'toggleable') {
+      this.#toggleable = newValue
+    }
+
+  }
+
+  #updateHeader() {
+    if (this.#header) {
+      const headerText = this.getAttribute('header') || 'Заголовок по умолчанию';
+      this.#header.textContent = headerText;
+    }
+  }
 
   toggle() {
     this.collapsed = !this.collapsed;
   }
 
   disconnectedCallback() {
-    if (this.#resizeObserver) this.#resizeObserver.disconnect();
+    if (this.#resizeObserver) {
+      this.#resizeObserver.disconnect()
+    };
   }
 
   #render() {
@@ -103,8 +127,7 @@ class MyPanel extends HTMLElement {
       <div class="panel">
         <div class="header">
           <div class="title">
-            <slot name="header"></slot>
-            <span class="fallback-header"></span>
+            <span id="header"class="fallback-header"></span>
           </div>
           <span class="toggle-icon">▼</span>
         </div>
@@ -118,7 +141,7 @@ class MyPanel extends HTMLElement {
     `;
     this.#shadow.innerHTML = '';
     this.#shadow.append(template.content.cloneNode(true));
-    this.#header = this.#shadow.querySelector('.header');
+    this.#header = this.#shadow.getElementById('header');
     this.#toggleIcon = this.#shadow.querySelector('.toggle-icon');
     this.#contentWrapper = this.#shadow.querySelector('.content');
     this.#contentInner = this.#shadow.querySelector('.content-inner');
@@ -174,13 +197,13 @@ class MyPanel extends HTMLElement {
       };
       this.#contentWrapper.addEventListener('transitionend', onEnd, { once: true });
     } else {
-      this.#contentWrapper.style.height = this.#collapsed ? '0px' : 'auto';
+      this.#contentWrapper.style.height = !this.#collapsed ? '0px' : '500px';
     }
   }
 
   #updateIcon() {
     if (this.#toggleIcon) {
-      this.#toggleIcon.textContent = this.#collapsed ? '▶' : '▼';
+      this.#toggleIcon.textContent = !this.#collapsed ? '▶' : '▼';
     }
   }
 

@@ -55,13 +55,13 @@
             slot.slot = 'body';
             slot.appendChild(select);
 
-            const slot2 = document.createElement('div');    
-            slot2.slot = 'header';
-            slot2.textContent = 'Выберите опцию из списка' 
+
 
             const panel = document.createElement('my-panel');
             panel.appendChild(slot);
-            panel.appendChild(slot2);
+            panel.setAttribute('header', 'Выберите опцию из списка');
+            panel.setAttribute('collapsed', false);
+            panel.setAttribute('toggleable', true);
 
             const panelSlot = document.createElement('div'); 
             panelSlot.slot = 'body'
@@ -70,6 +70,9 @@
             const card = document.createElement('my-card');
             card.setAttribute('header', 'Новый заголовок' ) 
             card.appendChild(panelSlot)
+            if(card) {
+               card.subHeaderElement = 'Новый подзаголовок'
+            }
 
             document.body.appendChild(card);
         }

@@ -10,6 +10,16 @@ class MyCard extends HTMLElement {
 
   #shadow;
   #headerElement;
+  #subHeaderElement;
+
+  get subHeaderElement() {
+    return this.#subHeaderElement
+  }
+
+  set subHeaderElement(val) { 
+    this.#subHeaderElement = val
+    this.#shadow.getElementById("subHeader").textContent = val;
+  }
 
   constructor() {
     super();
@@ -75,6 +85,7 @@ class MyCard extends HTMLElement {
           <slot name="header">
             <div class="default-header">
               <h2 id="header">Заголовок по умолчанию</h2>
+              <h4 id="subHeader">$</h4>
             </div>
           </slot>
         </div>
