@@ -118,7 +118,6 @@ class MyPanel extends HTMLElement {
     `;
     this.#shadow.innerHTML = '';
     this.#shadow.append(template.content.cloneNode(true));
-
     this.#header = this.#shadow.querySelector('.header');
     this.#toggleIcon = this.#shadow.querySelector('.toggle-icon');
     this.#contentWrapper = this.#shadow.querySelector('.content');

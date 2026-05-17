@@ -36,7 +36,7 @@
             window.loadedComponents = new Set()
         };
         window.loadedComponents.add(componentName);
-        if (window.loadedComponents.has('my-panel') && window.loadedComponents.has('my-select')) {
+        if (window.loadedComponents.has('my-panel') && window.loadedComponents.has('my-select') && window.loadedComponents.has('my-card')) {
             const select = document.createElement('my-select');
             const options = [
                 { value: "opt1", text: "Option 1" },
@@ -62,7 +62,16 @@
             const panel = document.createElement('my-panel');
             panel.appendChild(slot);
             panel.appendChild(slot2);
-            document.body.appendChild(panel);
+
+            const panelSlot = document.createElement('div'); 
+            panelSlot.slot = 'body'
+            panelSlot.appendChild(panel)
+
+            const card = document.createElement('my-card');
+            card.setAttribute('header', 'Новый заголовок' ) 
+            card.appendChild(panelSlot)
+
+            document.body.appendChild(card);
         }
     }
  
@@ -72,7 +81,7 @@
         err.target.removeEventListener('error', onError);
     }
     
-    const components = ['my-select', 'my-panel'];
+    const components = ['my-select', 'my-panel', 'my-card'];
     
     components.forEach(component => {
         const script = document.createElement('script');
