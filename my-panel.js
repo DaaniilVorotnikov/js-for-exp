@@ -16,6 +16,7 @@ class MyPanel extends HTMLElement {
   #animating = false;
   #collapsed = false;
   #toggleable = true;
+  #boundOnHeaderClick;
 
   constructor() {
     super();
@@ -50,6 +51,9 @@ class MyPanel extends HTMLElement {
 
   disconnectedCallback() {
     if (this.#resizeObserver) this.#resizeObserver.disconnect();
+    if (this.#header && this.#boundOnHeaderClick) {
+      this.#header.removeEventListener('click', this.#boundOnHeaderClick);
+    }
   }
 
   #render() {
@@ -57,7 +61,7 @@ class MyPanel extends HTMLElement {
     template.innerHTML = `
       <style>
         :host { display: block; font-family: system-ui, sans-serif; margin-bottom: 0.5rem; }
-        .panel { border: 1px solid #d1d5db; border-radius: 0.5rem; background: white; overflow: hidden; }
+        .panel { border: 1px solid #d1d5db; border-radius: 0.5rem; background: white; }
         .header {
           display: flex;
           justify-content: space-between;
@@ -80,7 +84,6 @@ class MyPanel extends HTMLElement {
           display: inline-block;
         }
         .content {
-          overflow: hidden;
           transition: height 0.25s ease-out;
         }
         .content-inner {
@@ -108,7 +111,7 @@ class MyPanel extends HTMLElement {
           </div>
           <span class="toggle-icon">▼</span>
         </div>
-        <div class="content" style="height: 500px">
+        <div class="content">
           <div class="content-inner">
             <slot name="body"></slot>
           </div>
@@ -126,17 +129,18 @@ class MyPanel extends HTMLElement {
   }
 
   #bindEvents() {
-    this.#header.addEventListener('click', () => {
+    this.#boundOnHeaderClick = () => {
       if (this.#toggleable){ 
         this.toggle()
       };
-    });
+    };
+    this.#header.addEventListener('click', this.#boundOnHeaderClick);
   }
 
   #initResizeObserver() {
     this.#resizeObserver = new ResizeObserver(() => {
       if (!this.#animating && !this.#collapsed) {
-        this.#contentWrapper.style.height = '500px';
+        this.#contentWrapper.style.height = this.#contentWrapper.scrollHeight + 'px';
       }
     });
     this.#resizeObserver.observe(this.#contentInner);
@@ -154,6 +158,7 @@ class MyPanel extends HTMLElement {
     }
 
     if (this.#collapsed) {
+      this.#contentWrapper.style.overflow = 'hidden';
       const currentHeight = this.#contentWrapper.scrollHeight;
       this.#contentWrapper.style.height = currentHeight + 'px';
       this.#contentWrapper.offsetHeight;
@@ -161,21 +166,27 @@ class MyPanel extends HTMLElement {
     } 
     else {
       this.#contentWrapper.style.height = 'auto';
-      const fullHeight = this.#contentWrapper.scrollHeight - 24;
+      const fullHeight = this.#contentWrapper.scrollHeight;
       this.#contentWrapper.style.height = '0px';
       this.#contentWrapper.offsetHeight;
-      this.#contentWrapper.style.height = fullHeight + '0px';
+      this.#contentWrapper.style.height = fullHeight + 'px';
     }
 
     if (animate) {
       this.#animating = true;
       const onEnd = () => {
         this.#animating = false;
+        if (!this.#collapsed) {
+          this.#contentWrapper.style.overflow = '';
+        }
         this.#contentWrapper.removeEventListener('transitionend', onEnd);
       };
       this.#contentWrapper.addEventListener('transitionend', onEnd, { once: true });
     } else {
       this.#contentWrapper.style.height = this.#collapsed ? '0px' : 'auto';
+      if (!this.#collapsed) {
+        this.#contentWrapper.style.overflow = '';
+      }
     }
   }
 

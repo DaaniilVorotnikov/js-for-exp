@@ -17,6 +17,8 @@ class MySelect extends HTMLElement {
     #isOpen = false;
     #outsideClickHandler = null;
     #boundTogglePopup = null;
+    #boundOnSearchInput = null;
+    #boundOnScroll = null;
 
     constructor() {
         super();
@@ -40,21 +42,27 @@ class MySelect extends HTMLElement {
         if (this.#boundTogglePopup) {
             this.#selectButton.removeEventListener('click', this.#boundTogglePopup);
         }
+        if (this.#boundOnSearchInput && this.#selectPopupSearch) {
+            this.#selectPopupSearch.removeEventListener('input', this.#boundOnSearchInput);
+        }
+        this.#removeScrollListener();
         this.#removeOutsideClickListener();
     }
 
     get value() {
-        return Array.from(this.#selectedValues);
+        return Array.from(this.#selectedValues).join(',');
     }
 
     set value(val) {
-        const newValues = Array.from(val || []);
+        const newValues = typeof val === 'string' && val !== ''
+            ? val.split(',').map(v => v.trim()).filter(Boolean)
+            : Array.from(val || []);
         this.#selectedValues = new Set(newValues);
         this.#syncCheckboxes();
         this.#updateButtonText();
         this.dispatchEvent(new CustomEvent('change', {
             bubbles: true,
-            detail: { value: [...this.#selectedValues] }
+            detail: { value: this.value }
         }));
     }
 
@@ -137,7 +145,7 @@ class MySelect extends HTMLElement {
 
         this.dispatchEvent(new CustomEvent('change', {
             bubbles: true,
-            detail: { value: Array.from(this.#selectedValues) }
+            detail: { value: this.value }
         }));
 
         const options = this.#optionsBox?.querySelectorAll('.option');
@@ -159,7 +167,9 @@ class MySelect extends HTMLElement {
             const selectedOpt = this.#optionsData.find(opt => this.#selectedValues.has(opt.value));
             this.#selectButton.textContent = selectedOpt ? selectedOpt.text : 'Выбрано 1';
         } else {
-            this.#selectButton.textContent = `Выбрано ${count}`;
+            this.#selectButton.textContent = this.#optionsData.filter(opt => this.#selectedValues.has(opt.value)).reduce((acc, opt) => {
+               return acc + `${ opt.text}; `
+                }, '');
         }
     }
 
@@ -167,9 +177,32 @@ class MySelect extends HTMLElement {
         if (this.#isOpen) return;
         this.#isOpen = true;
         this.#selectPopup.classList.add("open");
+        this.#positionPopup();
+        this.#addScrollListener();
         this.#addOutsideClickListener();
         if (this.#selectPopupSearch) {
             setTimeout(() => this.#selectPopupSearch.focus(), 10);
+        }
+    }
+
+    #positionPopup() {
+        const rect = this.#selectButton.getBoundingClientRect();
+        this.#selectPopup.style.position = 'fixed';
+        this.#selectPopup.style.top = rect.bottom + 'px';
+        this.#selectPopup.style.left = rect.left + 'px';
+        this.#selectPopup.style.width = rect.width + 'px';
+    }
+
+    #addScrollListener() {
+        if (this.#boundOnScroll) return;
+        this.#boundOnScroll = () => this.#positionPopup();
+        document.addEventListener('scroll', this.#boundOnScroll, { capture: true });
+    }
+
+    #removeScrollListener() {
+        if (this.#boundOnScroll) {
+            document.removeEventListener('scroll', this.#boundOnScroll, { capture: true });
+            this.#boundOnScroll = null;
         }
     }
 
@@ -177,6 +210,11 @@ class MySelect extends HTMLElement {
         if (!this.#isOpen) return;
         this.#isOpen = false;
         this.#selectPopup.classList.remove("open");
+        this.#selectPopup.style.position = '';
+        this.#selectPopup.style.top = '';
+        this.#selectPopup.style.left = '';
+        this.#selectPopup.style.width = '';
+        this.#removeScrollListener();
         this.#removeOutsideClickListener();
         if (this.#selectPopupSearch) {
             this.#selectPopupSearch.value = '';
@@ -249,11 +287,7 @@ class MySelect extends HTMLElement {
                 }
                 .select-popup {
                     display: none;
-                    position: absolute;
-                    top: 100%;
-                    left: 0;
                     z-index: 1000;
-                    width: 100%;
                     margin-top: 0.125rem;
                     background-color: var(--multiselect-panel-bg);
                     border: 1px solid var(--multiselect-border);
@@ -347,9 +381,10 @@ class MySelect extends HTMLElement {
         this.#optionsBox = this.#shadow.querySelector(".select-popup-options");
 
         if (this.#selectPopupSearch) {
-            this.#selectPopupSearch.addEventListener('input', () => {
+            this.#boundOnSearchInput = () => {
                 this.#renderOptions();
-            });
+            };
+            this.#selectPopupSearch.addEventListener('input', this.#boundOnSearchInput);
             this.#selectPopupSearch.addEventListener('click', (e) => e.stopPropagation());
         }
     }
