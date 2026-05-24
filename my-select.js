@@ -12,24 +12,55 @@ class MySelect extends HTMLElement {
     #selectPopupSearch;
     #optionsBox;
     #shadow;
+    #boundTogglePopup;
+    #boundCloseOnOutsideClick;
+    #optionsData = [];
+    #value = [];
 
     constructor() {
         super()
     }
 
+    get value() {
+        return [...this.#value];
+    }
+
+    set value(val) {
+        this.#value = Array.from(val || []);
+        this.#updateButtonText();
+        this.#syncCheckboxes();
+        this.dispatchEvent(new CustomEvent('change', {
+            bubbles: true,
+            detail: { value: [...this.#value] }
+        }));
+    }
+
     connectedCallback(){
         this.#shadow = this.attachShadow({ mode: "open" });
         this.#createTemplate();
-        this.#renderOptions() 
+        this.#renderOptions();
+        this.#bindOutsideClick();
     }
-
 
     disconnectedCallback() {
-        this.#selectButton.removeEventListener('click', () => this.#openPopup());
+        this.#selectButton.removeEventListener('click', this.#boundTogglePopup);
+        document.removeEventListener('click', this.#boundCloseOnOutsideClick);
     }
 
-    #openPopup() {
+    #togglePopup() {
         this.#selectPopup.classList.toggle("open");
+        if (this.#selectPopup.classList.contains("open")) {
+            this.#selectPopupSearch.focus();
+        }
+    }
+
+    #bindOutsideClick() {
+        this.#boundCloseOnOutsideClick = (e) => {
+            if (!this.contains(e.target)) {
+                this.#selectPopup.classList.remove("open");
+            }
+        };
+        document.addEventListener('click', this.#boundCloseOnOutsideClick);
     }
 
     #createTemplate() {
@@ -191,7 +222,10 @@ class MySelect extends HTMLElement {
         this.#selectPopupSearch = this.#shadow.querySelector(".select-popup-search");
         this.#optionsBox = this.#shadow.querySelector(".select-popup-options");
 
-        this.#selectButton.addEventListener('click', () => this.#openPopup());
+        this.#selectButton.addEventListener('click', this.#boundTogglePopup = (e) => {
+            e.stopPropagation();
+            this.#togglePopup();
+        });
     }
 
 
@@ -201,14 +235,12 @@ class MySelect extends HTMLElement {
             return
         };
 
-
-        const options = inputOptions.map(option => ({
+        this.#optionsData = inputOptions.map(option => ({
             value: option.value,
             text: option.textContent.trim()
         }))
 
-
-        const newContainer = this.#createOptionsContainer(options);
+        const newContainer = this.#createOptionsContainer(this.#optionsData);
 
         if (this.#optionsBox) {
             this.#optionsBox.replaceWith(newContainer);
@@ -216,7 +248,7 @@ class MySelect extends HTMLElement {
         }
 
         inputOptions.forEach(option => option.remove());
-
+        this.#updateButtonText();
     }
 
 
@@ -242,9 +274,46 @@ class MySelect extends HTMLElement {
             checkbox.value = value;
             textSpan.textContent = text;
 
+            checkbox.addEventListener('change', (e) => {
+                e.stopPropagation();
+                if (checkbox.checked) {
+                    if (!this.#value.includes(value)) {
+                        this.#value.push(value);
+                    }
+                } else {
+                    this.#value = this.#value.filter(v => v !== value);
+                }
+                this.#updateButtonText();
+                this.dispatchEvent(new CustomEvent('change', {
+                    bubbles: true,
+                    detail: { value: [...this.#value] }
+                }));
+            });
+
             container.appendChild(clone);
         }
 
         return container;
+    }
+
+    #updateButtonText() {
+        if (!this.#selectButton) return;
+        if (this.#value.length === 0) {
+            const placeholder = this.getAttribute('placeholder') || 'Выберите...';
+            this.#selectButton.textContent = placeholder;
+        } else if (this.#value.length === 1) {
+            const selected = this.#optionsData.find(o => o.value === this.#value[0]);
+            this.#selectButton.textContent = selected ? selected.text : this.#value[0];
+        } else {
+            this.#selectButton.textContent = `Выбрано ${this.#value.length}`;
+        }
+    }
+
+    #syncCheckboxes() {
+        if (!this.#optionsBox) return;
+        const checkboxes = this.#optionsBox.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(cb => {
+            cb.checked = this.#value.includes(cb.value);
+        });
     }
 }
