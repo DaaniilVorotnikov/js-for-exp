@@ -12,24 +12,10 @@ class MyCard extends HTMLElement {
   #headerElement;
   #subHeaderElement;
 
-  // get subHeaderElement() {
-  //   return this.#subHeaderElement
-  // }
-
-  // set subHeaderElement(val) { 
-  //   this.#subHeaderElement = val
-  //   this.#shadow.getElementById("subHeader").textContent = val;
-  // }
-
-  
-
   constructor() {
     super();
     this.#shadow = this.attachShadow({ mode: 'open' });
     this.#render();
-    this.#headerElement = this.#shadow.getElementById('header');
-    this.#subHeaderElement = this.#shadow.getElementById('subheader');
-    // this.#updateFallbackContent();
   }
 
   #render() {
@@ -102,24 +88,17 @@ class MyCard extends HTMLElement {
         </div>
       </div>
     `;
+
+    this.#headerElement = this.#shadow.getElementById('header');
+    this.#subHeaderElement = this.#shadow.getElementById('subheader');
   }
 
-  // #updateFallbackContent() {
-  //   if (this.#headerElement) {
-  //     const headerText = this.getAttribute('header') || 'Заголовок по умолчанию';
-  //     this.#headerElement.textContent = headerText;
-  //   } 
-
-  //   if (this.#subHeaderElement) {
-  //     const subHeaderText = this.getAttribute('subheader') || 'Подзаголовок по умолчанию';
-  //     this.#subHeaderElement.textContent = subHeaderText;
-  //   } 
-  // }
-
   attributeChangedCallback(name, oldValue, newValue) {
-    if (name === 'header' || name === 'subheader') {
-      this.#render();
-      // #updateFallbackContent()
+    if (name === 'header' && this.#headerElement) {
+      this.#headerElement.textContent = newValue;
+    }
+    if (name === 'subheader' && this.#subHeaderElement) {
+      this.#subHeaderElement.textContent = newValue;
     }
   }
 }
