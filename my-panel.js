@@ -2,7 +2,7 @@ class MyPanel extends HTMLElement {
     static observedAttributes = ['header', 'collapsed', 'toggleable'];
     static {
         const componentName = document.currentScript?.dataset.name;
-        if (!customElements.get(componentName)) {
+        if (componentName && !customElements.get(componentName)) {
             customElements.define(componentName, this);
             console.log(`Компонент "${componentName}" зарегистрирован`);
         }
@@ -50,12 +50,17 @@ class MyPanel extends HTMLElement {
   attributeChangedCallback(name, oldValue, newValue) {
     if (name === 'header') {
       this.#updateHeader();
-    }  
+    }
     if (name === 'collapsed') {
-        this.#collapsed = newValue
+        const wasCollapsed = this.#collapsed;
+        this.#collapsed = newValue !== null && newValue !== 'false';
+        if (wasCollapsed !== this.#collapsed) {
+          this.#updateVisibility(true);
+          this.#updateIcon();
+        }
     }
     if(name === 'toggleable') {
-      this.#toggleable = newValue
+      this.#toggleable = newValue !== null && newValue !== 'false';
     }
 
   }
@@ -185,7 +190,7 @@ class MyPanel extends HTMLElement {
       this.#contentWrapper.style.height = currentHeight + 'px';
       this.#contentWrapper.offsetHeight;
       this.#contentWrapper.style.height = '0px';
-    } 
+    }
     else {
       this.#contentWrapper.style.height = 'auto';
       const fullHeight = this.#contentWrapper.scrollHeight;
@@ -205,7 +210,7 @@ class MyPanel extends HTMLElement {
       };
       this.#contentWrapper.addEventListener('transitionend', onEnd, { once: true });
     } else {
-      this.#contentWrapper.style.height = !this.#collapsed ? '0px' : '500px';
+      this.#contentWrapper.style.height = this.#collapsed ? '0px' : '';
       if (!this.#collapsed) {
         this.#contentWrapper.style.overflow = '';
       }
@@ -214,7 +219,7 @@ class MyPanel extends HTMLElement {
 
   #updateIcon() {
     if (this.#toggleIcon) {
-      this.#toggleIcon.textContent = !this.#collapsed ? '▶' : '▼';
+      this.#toggleIcon.textContent = this.#collapsed ? '▶' : '▼';
     }
   }
 

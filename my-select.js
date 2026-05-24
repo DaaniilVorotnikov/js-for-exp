@@ -1,7 +1,7 @@
 class MySelect extends HTMLElement {
     static {
         const componentName = document.currentScript?.dataset.name;
-        if (!customElements.get(componentName)) {
+        if (componentName && !customElements.get(componentName)) {
             customElements.define(componentName, this);
             console.log(`Компонент "${componentName}" зарегистрирован`);
         }

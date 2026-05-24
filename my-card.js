@@ -1,8 +1,8 @@
 class MyCard extends HTMLElement {
   static observedAttributes = ['header', 'subheader'];
   static {
-        const componentName = document.currentScript?.dataset.name;
-        if (!customElements.get(componentName)) {
+        const componentName = document.currentScript?.dataset.name ;
+        if (componentName && !customElements.get(componentName)) {
             customElements.define(componentName, this);
             console.log(`Компонент "${componentName}" зарегистрирован`);
         }
@@ -23,7 +23,7 @@ class MyCard extends HTMLElement {
       <style>
         :host {
           display: block;
-          contain: content;
+          contain: layout style;
         }
         .card {
           background: white;
